@@ -5558,6 +5558,18 @@ void loop()
   // unsigned long frameStartTimeMillis = millis(); // Timestamp at frame start
   const unsigned long loopNow = millis();
 
+#if DEBUG_PROXIMITY
+  static unsigned long lastProximityStatusLog = 0;
+  if (loopNow - lastProximityStatusLog >= 1000UL)
+  {
+    lastProximityStatusLog = loopNow;
+    Serial.printf("Prox status: loop active, sleep=%u view=%u luxGuard=%u\n",
+                  sleepModeActive ? 1U : 0U,
+                  static_cast<unsigned int>(currentView),
+                  shouldDeferProximityRead(loopNow, PROX_LUX_READ_GUARD_MS) ? 1U : 0U);
+  }
+#endif
+
   if (expirePairingModeIfNeeded())
   {
     refreshBleAdvertising();

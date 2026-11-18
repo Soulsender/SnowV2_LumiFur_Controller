@@ -6,6 +6,7 @@
 #include "freertos/task.h"
 #include "driver/i2s.h"
 
+#include "config/debug_config.h"
 #include "mic_config.h"
 #include "mic_math.h"
 #include "mic_pins.h"
@@ -265,6 +266,11 @@ static void micTask(void *param)
 // cppcheck-suppress unusedFunction
 void micInit()
 {
+#if DEBUG_DISABLE_MICROPHONE
+  s_micEnabled = false;
+  s_mouthOpenness = 0;
+  s_mouthBrightness = MIC_MIN_BRIGHTNESS;
+#else
 #ifdef MIC_PD_PIN
   pinMode(MIC_PD_PIN, OUTPUT);
   digitalWrite(MIC_PD_PIN, HIGH);
@@ -292,11 +298,17 @@ void micInit()
   {
     Serial.println("Failed to create MicTask");
   }
+#endif
 }
 
 void micSetEnabled(bool enabled)
 {
+#if DEBUG_DISABLE_MICROPHONE
+  (void)enabled;
+  s_micEnabled = false;
+#else
   s_micEnabled = enabled;
+#endif
 }
 
 uint8_t micGetMouthOpenness()

@@ -6,6 +6,9 @@
 #ifndef DEBUG_MICROPHONE
 #define DEBUG_MICROPHONE 0    // Set to 1 to enable microphone debug outputs
 #endif
+#ifndef DEBUG_DISABLE_MICROPHONE
+#define DEBUG_DISABLE_MICROPHONE 1 // Set to 1 to skip microphone hardware initialization
+#endif
 #ifndef DEBUG_ACCELEROMETER
 #define DEBUG_ACCELEROMETER 0 // Set to 1 to enable accelerometer debug outputs
 #endif
@@ -22,7 +25,7 @@
 #define DEBUG_FPS_COUNTER 0   // Set to 1 to enable FPS counter debug outputs
 #endif
 #ifndef DEBUG_PROXIMITY
-#define DEBUG_PROXIMITY 0     // Set to 1 to enable proximity sensor debug logs
+#define DEBUG_PROXIMITY 1     // Set to 1 to enable proximity sensor debug logs
 #endif
 #ifndef TEXT_DEBUG
 #define TEXT_DEBUG 0          // Set to 1 to enable text debug outputs
