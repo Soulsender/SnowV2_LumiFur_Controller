@@ -385,7 +385,7 @@ void updateAdaptiveBrightness()
 
 void configureApdsRuntime()
 {
-  apds.setProxGain(APDS9960_PGAIN_4X);
+  apds.setProxGain(APDS9960_PGAIN_1X);
   apds.setADCGain(apdsColorGain);
   apds.setADCIntegrationTime(apdsIntegrationTimeMs);
   apds.enableProximity(true);
