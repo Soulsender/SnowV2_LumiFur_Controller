@@ -684,7 +684,13 @@ static const CRGB *getScaledPlasmaPaletteLut(uint16_t brightnessScale)
 
   for (int i = 0; i < 256; ++i)
   {
-    CRGB color = ColorFromPalette(currentPalette, static_cast<uint8_t>(i));
+    const int red = 0x27 + ((0x05 - 0x27) * i) / 255;
+    const int green = 0x27 + ((0xB9 - 0x27) * i) / 255;
+    const int blue = 0xF5 + ((0xF7 - 0xF5) * i) / 255;
+    CRGB color(
+        static_cast<uint8_t>(red),
+        static_cast<uint8_t>(green),
+        static_cast<uint8_t>(blue));
     color.r = static_cast<uint8_t>((static_cast<uint16_t>(color.r) * brightnessScale + 128) >> 8);
     color.g = static_cast<uint8_t>((static_cast<uint16_t>(color.g) * brightnessScale + 128) >> 8);
     color.b = static_cast<uint8_t>((static_cast<uint16_t>(color.b) * brightnessScale + 128) >> 8);
@@ -849,7 +855,7 @@ constexpr uint16_t SCROLL_BACKGROUND_INTERVAL_MS = 90;
 constexpr int16_t SCROLL_TEXT_GAP = 12;
 
 // Global constants for each sensitivity level
-const float SLEEP_THRESHOLD = 1.0; // for sleep mode detection
+const float SLEEP_THRESHOLD = 0.2; // for sleep mode detection
 const float SHAKE_THRESHOLD = 1.0; // for shake detection
 // Global flag to control which threshold to use
 bool useShakeSensitivity = true;
@@ -1452,12 +1458,6 @@ static void handleBleFaceWriteWork(const BleWorkItem &item)
   }
 
   const uint8_t newView = item.data[0];
-  if (sleepModeActive)
-  {
-    Serial.println("BLE write received while sleeping, waking up...");
-    wakeFromSleepMode();
-  }
-
   if (newView >= totalViews)
   {
 #if defined(DEBUG_BLE)
@@ -1755,6 +1755,11 @@ static void bleWorkerTask(void *param)
     if (xQueueReceive(bleWorkQueue, &item, portMAX_DELAY) != pdPASS)
     {
       continue;
+    }
+
+    if (sleepModeActive)
+    {
+      wakeFromSleepMode();
     }
 
     const uint32_t workStartMicros = micros();
@@ -2610,6 +2615,7 @@ void drawBitmapAdvanced(int x, int y, int width, int height, const uint8_t *bitm
     t3 = (uint8_t)(effectiveTimeFloat / 3);
     scaleHalf = scale * 0.5f;
   }
+  const CRGB *plasmaPalette = enablePlasma ? getScaledPlasmaPaletteLut(255) : nullptr;
 
   for (int j = 0; j < height; j++)
   {
@@ -2678,7 +2684,7 @@ void drawBitmapAdvanced(int x, int y, int width, int height, const uint8_t *bitm
           uint8_t sin_val = sin8(x_val_plasma + t);
           uint8_t sin_val2 = sin8(temp_val_plasma + t3);
           uint8_t v = sin_val + cos_val_plasma + sin_val2;
-            CRGB final_color = ColorFromPalette(currentPalette, v + time_offset);
+            CRGB final_color = plasmaPalette[static_cast<uint8_t>(v + time_offset)];
             final_color.r = static_cast<uint8_t>((static_cast<uint16_t>(final_color.r) * rowBrightnessScale + 128) >> 8);
             final_color.g = static_cast<uint8_t>((static_cast<uint16_t>(final_color.g) * rowBrightnessScale + 128) >> 8);
             final_color.b = static_cast<uint8_t>((static_cast<uint16_t>(final_color.b) * rowBrightnessScale + 128) >> 8);
@@ -5435,11 +5441,7 @@ void checkSleepMode()
   bool motionDetectedByAccel = false;
   if (accelerometerEnabled && g_accelerometer_initialized)
   { // Only check accel if enabled and initialized
-    const bool sampleFresh = accelSampleValid && (now - lastAccelSampleTime) < MOTION_SAMPLE_INTERVAL_SLOW;
-    if (!sampleFresh)
-    {
-      detectMotion(); // Updates cached deltas for both thresholds
-    }
+    refreshAccelSampleIfStale(MOTION_SAMPLE_INTERVAL_SLOW);
     motionDetectedByAccel = lastMotionAboveSleep;
   }
 
