@@ -62,7 +62,7 @@ inline void setSleepMode(bool sleepMode)
 // Dizzy mode functions
 inline bool getDizzyMode()
 {
-  return getPrefs().getBool("dizzymode", true);
+  return getPrefs().getBool("dizzymode", false);
 }
 inline void setDizzyMode(bool dizzyMode)
 {
