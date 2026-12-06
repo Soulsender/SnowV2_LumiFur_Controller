@@ -896,25 +896,109 @@ Adafruit_SSD1306 proximityBlushOled(
 bool proximityBlushOledReady = false;
 bool proximityBlushOledStateKnown = false;
 bool proximityBlushOledTriggered = false;
+uint8_t proximityBlushOledView = 0xFF;
+
+const __FlashStringHelper *currentViewDisplayName(uint8_t view)
+{
+  switch (view)
+  {
+  case VIEW_DEBUG_SQUARES:
+    return F("Debug Squares");
+  case VIEW_LOADING_BAR:
+    return F("Loading Bar");
+  case VIEW_PATTERN_PLASMA:
+    return F("Pattern Plasma");
+  case VIEW_TRANS_FLAG:
+    return F("Trans Flag");
+  case VIEW_LGBT_FLAG:
+    return F("LGBT Flag");
+  case VIEW_NORMAL_FACE:
+    return F("Normal Face");
+  case VIEW_BLUSH_FACE:
+    return F("Blush Face");
+  case VIEW_SEMICIRCLE_EYES:
+    return F("Semicircle");
+  case VIEW_X_EYES:
+    return F("X Eyes");
+  case VIEW_SLANT_EYES:
+    return F("Slant Eyes");
+  case VIEW_SPIRAL_EYES:
+    return F("Spiral Eyes");
+  case VIEW_PLASMA_FACE:
+    return F("Plasma Face");
+  case VIEW_UWU_EYES:
+    return F("UwU Eyes");
+  case VIEW_STARFIELD:
+    return F("Starfield");
+  case VIEW_BSOD:
+    return F("BSOD");
+  case VIEW_DVD_LOGO:
+    return F("DVD Logo");
+  case VIEW_FLAME_EFFECT:
+    return F("Flame Effect");
+  case VIEW_FLUID_EFFECT:
+    return F("Fluid Effect");
+  case VIEW_CIRCLE_EYES:
+    return F("Circle Eyes");
+  case VIEW_FULLSCREEN_SPIRAL_PALETTE:
+    return F("Spiral Palette");
+  case VIEW_FULLSCREEN_SPIRAL_WHITE:
+    return F("Spiral White");
+  case VIEW_SCROLLING_TEXT:
+    return F("Scrolling Text");
+  case VIEW_DINO_GAME:
+    return F("Dino Game");
+  case VIEW_STROBE_EFFECT:
+    return F("Strobe");
+  case VIEW_PIXEL_DUST:
+    return F("Pixel Dust");
+  case VIEW_STATIC_COLOR:
+    return F("Static Color");
+  case VIEW_RAINBOW_GRADIENT:
+    return F("Rainbow Grad.");
+  case VIEW_RAINBOW_LINEAR_BAND:
+    return F("Linear Rainbow");
+  case VIEW_ALT_FACE:
+    return F("Alt Face");
+  case VIEW_VIDEO_PLAYER:
+    return F("Video Player");
+  case VIEW_MATRIX_RAIN:
+    return F("Matrix Rain");
+  case VIEW_MATRIX_FACE:
+    return F("Matrix Face");
+  case VIEW_ANGRY_FACE:
+    return F("Angry Face");
+  default:
+    return F("Unknown");
+  }
+}
 
 void setProximityBlushOledStatus(bool triggered)
 {
+  const uint8_t view = currentView;
   if (!proximityBlushOledReady ||
-      (proximityBlushOledStateKnown && proximityBlushOledTriggered == triggered))
+      (proximityBlushOledStateKnown &&
+       proximityBlushOledTriggered == triggered &&
+       proximityBlushOledView == view))
   {
     return;
   }
 
   proximityBlushOledTriggered = triggered;
   proximityBlushOledStateKnown = true;
+  proximityBlushOledView = view;
   proximityBlushOled.clearDisplay();
   proximityBlushOled.setTextColor(SSD1306_WHITE);
   proximityBlushOled.setTextSize(1);
-  proximityBlushOled.setCursor(0, 10);
+  proximityBlushOled.setCursor(0, 0);
   proximityBlushOled.print(F("PROXIMITY BLUSH"));
   proximityBlushOled.setTextSize(2);
-  proximityBlushOled.setCursor(0, 30);
+  proximityBlushOled.setCursor(0, 18);
   proximityBlushOled.print(triggered ? F("TRIGGERED") : F("READY"));
+  proximityBlushOled.setTextSize(1);
+  proximityBlushOled.setCursor(0, 52);
+  proximityBlushOled.print(F("VIEW: "));
+  proximityBlushOled.print(currentViewDisplayName(view));
   proximityBlushOled.display();
 }
 
@@ -6128,6 +6212,8 @@ void loop()
     PROFILE_SECTION("FPSCalc");
     calculateFPS(); // Update FPS counter
   }
+
+  setProximityBlushOledStatus(proximityBlushOledTriggered);
 
   perfRecordLoopDuration(micros() - loopStartMicros);
   perfMaybeReport(loopNow);
