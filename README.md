@@ -36,6 +36,7 @@ A real-time firmware for animating a HUB75 LED matrix Protogen mask with sensor-
 ## Hardware
 - **Controller:** Adafruit MatrixPortal ESP32-S3 (default target) with built-in APDS9960, LIS3DH, status NeoPixel, and onboard microphone used by the firmware.
 - **Display:** Two chained 64×32 HUB75 RGB matrix panels (1/16 scan) plus appropriate ribbon cables and 5 V power delivery.
+- **Optional status display:** A 128×64 SSD1306 OLED on the STEMMA QT I²C connector shows when proximity blush is triggered; firmware detects its `0x3C` or `0x3D` address.
 - **Inputs & sensors:** Onboard buttons map to view navigation; alternate hardware can be remapped in `src/hardware/deviceConfig.h`.
 - **Optional:** Additional peripherals (e.g., alternative sensors or external microphones) can be integrated by adjusting the pin definitions and initialization blocks in `src/hardware/deviceConfig.h` / `src/app/main.cpp`.
 

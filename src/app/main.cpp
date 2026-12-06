@@ -20,6 +20,9 @@
 
 #include <Adafruit_PixelDust.h> // For sand simulation
 #include "main.h"
+#if defined(APDS_AVAILABLE)
+#include <Adafruit_SSD1306.h>
+#endif
 #include "effects/dinoGame.h"
 #include "effects/basicRainbow.h"
 #include "effects/strobeEffect.h"
@@ -882,6 +885,80 @@ static bool proximityLatchedHigh = false;    // Prevents retriggering until sens
 static unsigned long proximityLatchedAt = 0;
 static float proximityBaseline = 0.0f;
 static bool proximityBaselineValid = false;
+
+#if defined(APDS_AVAILABLE)
+namespace
+{
+constexpr uint32_t PROXIMITY_BLUSH_OLED_I2C_CLOCK_HZ = 100000UL;
+constexpr uint32_t SHARED_I2C_CLOCK_HZ = 400000UL;
+Adafruit_SSD1306 proximityBlushOled(
+    128, 64, &Wire, -1, PROXIMITY_BLUSH_OLED_I2C_CLOCK_HZ, SHARED_I2C_CLOCK_HZ);
+bool proximityBlushOledReady = false;
+bool proximityBlushOledStateKnown = false;
+bool proximityBlushOledTriggered = false;
+
+void setProximityBlushOledStatus(bool triggered)
+{
+  if (!proximityBlushOledReady ||
+      (proximityBlushOledStateKnown && proximityBlushOledTriggered == triggered))
+  {
+    return;
+  }
+
+  proximityBlushOledTriggered = triggered;
+  proximityBlushOledStateKnown = true;
+  proximityBlushOled.clearDisplay();
+  proximityBlushOled.setTextColor(SSD1306_WHITE);
+  proximityBlushOled.setTextSize(1);
+  proximityBlushOled.setCursor(0, 10);
+  proximityBlushOled.print(F("PROXIMITY BLUSH"));
+  proximityBlushOled.setTextSize(2);
+  proximityBlushOled.setCursor(0, 30);
+  proximityBlushOled.print(triggered ? F("TRIGGERED") : F("READY"));
+  proximityBlushOled.display();
+}
+
+void setupProximityBlushOled()
+{
+  Wire.setClock(PROXIMITY_BLUSH_OLED_I2C_CLOCK_HZ);
+
+  constexpr uint8_t oledAddresses[] = {0x3C, 0x3D};
+  uint8_t detectedAddress = 0;
+  for (const uint8_t address : oledAddresses)
+  {
+    Wire.beginTransmission(address);
+    if (Wire.endTransmission() == 0)
+    {
+      detectedAddress = address;
+      break;
+    }
+  }
+
+  if (detectedAddress == 0)
+  {
+    Wire.setClock(SHARED_I2C_CLOCK_HZ);
+    Serial.println("Proximity blush OLED not found at I2C address 0x3C or 0x3D.");
+    return;
+  }
+
+  const bool initialized = proximityBlushOled.begin(SSD1306_SWITCHCAPVCC, detectedAddress, false, false);
+  Wire.setClock(SHARED_I2C_CLOCK_HZ);
+  if (!initialized)
+  {
+    Serial.println("Proximity blush OLED initialization failed.");
+    return;
+  }
+
+  proximityBlushOledReady = true;
+  setProximityBlushOledStatus(false);
+  Serial.printf("Proximity blush OLED initialized at 0x%02X.\n", detectedAddress);
+}
+} // namespace
+#else
+static void setProximityBlushOledStatus(bool)
+{
+}
+#endif
 
 // Variables for plasma effect
 uint16_t time_counter = 0, cycles = 0, fps = 0;
@@ -3318,6 +3395,7 @@ void updateBlush()
     {
       blushBrightness = 0;
       blushState = BlushState::Inactive;
+      setProximityBlushOledStatus(false);
       disableBlush();
 
       // Revert to previous view if this was an overlay blush
@@ -4517,6 +4595,11 @@ void setup()
   }
 #endif
 
+#if defined(APDS_AVAILABLE)
+  // Initialize the OLED after the shared I2C sensors and HUB75 DMA buffers.
+  setupProximityBlushOled();
+#endif
+
   // setupPixelDust();
 
 #if defined(ARDUINO_ADAFRUIT_MATRIXPORTAL_ESP32S3) || defined(ACCEL_AVAILABLE)
@@ -5534,6 +5617,7 @@ void checkSleepMode()
       if (specialView >= 0)
       {
         blushState = BlushState::Inactive;
+        setProximityBlushOledStatus(false);
         wasBlushOverlay = false;
         boopSavedView = userSelectedView;
         currentView = static_cast<uint8_t>(specialView);
@@ -5546,6 +5630,7 @@ void checkSleepMode()
       if (blushState == BlushState::Inactive)
       {
         blushState = BlushState::FadeIn;
+        setProximityBlushOledStatus(true);
         blushStateStartTime = now;
         originalViewBeforeBlush = userSelectedView;
         wasBlushOverlay = true;
@@ -5796,6 +5881,7 @@ void loop()
       { // If leaving blush view
         blushState = BlushState::Inactive;
         blushBrightness = 0;
+        setProximityBlushOledStatus(false);
         // disableBlush(); // Clears pixels, but displayCurrentView will clear anyway
       }
       if (currentView != VIEW_SPIRAL_EYES)
@@ -5946,6 +6032,7 @@ void loop()
                        LOG_PROX("Blush-on-bounce prox=%u\n", proximity);
 #endif
                        blushState = BlushState::FadeIn;
+                       setProximityBlushOledStatus(true);
                        blushStateStartTime = sensorNow;
                        wasBlushOverlay = false;                       // Blush on view 17 is part of that view's temporary effect
                        originalViewBeforeBlush = viewBeforeEyeBounce; // Blush on view 17 uses context of viewBeforeEyeBounce
