@@ -471,7 +471,7 @@ static const uint8_t AltFacePupil[] PROGMEM = {
 } // namespace
 
 // View switching
-volatile uint8_t currentView = VIEW_FLAME_EFFECT; // Current view (volatile so the display task sees updates)
+volatile uint8_t currentView = VIEW_NORMAL_FACE; // Current view (volatile so the display task sees updates)
 const int totalViews = TOTAL_VIEWS;               // Total number of views is now calculated automatically
 // int userBrightness = 20; // Default brightness level (0-255)
 
@@ -3294,9 +3294,9 @@ void blinkingEyes()
     eyeWidth = 30;
     eyeHeight = 14;
     rightEyeX = 1;
-    rightEyeY = 1;
+    rightEyeY = 2;
     leftEyeX = 97;
-    leftEyeY = 1;
+    leftEyeY = 2;
     break;
   case VIEW_BLUSH_FACE:
     rightEyeBitmap = (const uint8_t *)Eye;
@@ -5736,6 +5736,31 @@ void checkSleepMode()
         wasBlushOverlay = true;
       }
     }
+static uint8_t cycleView(uint8_t view, bool forward)
+{
+  do
+  {
+    if (forward)
+    {
+      ++view;
+      if (view >= TOTAL_VIEWS)
+      {
+        view = 0;
+      }
+    }
+    else if (view == 0)
+    {
+      view = TOTAL_VIEWS - 1;
+    }
+    else
+    {
+      --view;
+    }
+  } while (view == VIEW_FLAME_EFFECT);
+
+  return view;
+}
+
 void loop()
 {
   const uint32_t loopStartMicros = micros();
@@ -5916,14 +5941,7 @@ void loop()
     {
       PROFILE_SECTION("ButtonInputs");
       noteButtonInteraction(loopNow);
-      if (currentView == 0)
-      {
-        currentView = static_cast<uint8_t>(totalViews - 1);
-      }
-      else
-      {
-        --currentView;
-      }
+      currentView = cycleView(currentView, false);
       userSelectedView = currentView;
       viewChangedByButton = true;
       scheduleLastViewPersist(currentView);
@@ -5936,9 +5954,7 @@ void loop()
     if (!pairingResetHoldPressed && consumeButtonShortPress(upButtonState))
     {
       noteButtonInteraction(loopNow);
-      currentView = (currentView + 1);
-      if (currentView >= totalViews)
-        currentView = 0;
+      currentView = cycleView(currentView, true);
       userSelectedView = currentView;
       viewChangedByButton = true;
       scheduleLastViewPersist(currentView);
@@ -5952,14 +5968,7 @@ void loop()
     {
       PROFILE_SECTION("ButtonInputs");
       noteButtonInteraction(loopNow);
-      if (currentView == 0)
-      {
-        currentView = static_cast<uint8_t>(totalViews - 1);
-      }
-      else
-      {
-        --currentView;
-      }
+      currentView = cycleView(currentView, false);
       viewChangedByButton = true;
       scheduleLastViewPersist(currentView);
       lastActivityTime = loopNow;
