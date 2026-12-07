@@ -3,8 +3,9 @@
 #include <cstdint>
 
 // Constants from main.cpp
-const float SLEEP_THRESHOLD = 1.0f;
-const float SHAKE_THRESHOLD = 1.0f;
+const float SLEEP_THRESHOLD = 0.2f;
+const float SHAKE_THRESHOLD = 1.5f;
+const float WAKE_THRESHOLD = 0.08f;
 
 // Test globals
 bool useShakeSensitivity = false;
@@ -13,6 +14,7 @@ float lastAccelDeltaY = 0.0f;
 float lastAccelDeltaZ = 0.0f;
 bool lastMotionAboveShake = false;
 bool lastMotionAboveSleep = false;
+bool lastMotionAboveWake = false;
 
 // Functions under test
 float getCurrentThreshold()
@@ -25,6 +27,12 @@ bool checkMotionAboveThreshold(float deltaX, float deltaY, float deltaZ, float t
     return (deltaX > threshold) || (deltaY > threshold) || (deltaZ > threshold);
 }
 
+bool checkWakeMotion(float deltaX, float deltaY, float deltaZ)
+{
+    return (deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ) >
+           (WAKE_THRESHOLD * WAKE_THRESHOLD);
+}
+
 void updateMotionFlags(float deltaX, float deltaY, float deltaZ)
 {
     lastAccelDeltaX = deltaX;
@@ -33,6 +41,7 @@ void updateMotionFlags(float deltaX, float deltaY, float deltaZ)
     
     lastMotionAboveShake = checkMotionAboveThreshold(deltaX, deltaY, deltaZ, SHAKE_THRESHOLD);
     lastMotionAboveSleep = checkMotionAboveThreshold(deltaX, deltaY, deltaZ, SLEEP_THRESHOLD);
+    lastMotionAboveWake = checkWakeMotion(deltaX, deltaY, deltaZ);
 }
 
 float calculateAccelDelta(float current, float previous)
@@ -49,6 +58,7 @@ void setUp(void)
     lastAccelDeltaZ = 0.0f;
     lastMotionAboveShake = false;
     lastMotionAboveSleep = false;
+    lastMotionAboveWake = false;
 }
 
 void tearDown(void)
@@ -59,8 +69,9 @@ void tearDown(void)
 void test_threshold_constants(void)
 {
     // Verify threshold constants are defined correctly
-    TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.0f, SLEEP_THRESHOLD);
-    TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.0f, SHAKE_THRESHOLD);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.2f, SLEEP_THRESHOLD);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.5f, SHAKE_THRESHOLD);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.08f, WAKE_THRESHOLD);
 }
 
 void test_getCurrentThreshold_shake_mode(void)
@@ -134,13 +145,14 @@ void test_checkMotionAboveThreshold_exactly_at_threshold(void)
 
 void test_updateMotionFlags_no_motion(void)
 {
-    updateMotionFlags(0.5f, 0.5f, 0.5f);
+    updateMotionFlags(0.03f, 0.03f, 0.03f);
     
-    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.5f, lastAccelDeltaX);
-    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.5f, lastAccelDeltaY);
-    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.5f, lastAccelDeltaZ);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.03f, lastAccelDeltaX);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.03f, lastAccelDeltaY);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.03f, lastAccelDeltaZ);
     TEST_ASSERT_FALSE(lastMotionAboveShake);
     TEST_ASSERT_FALSE(lastMotionAboveSleep);
+    TEST_ASSERT_FALSE(lastMotionAboveWake);
 }
 
 void test_updateMotionFlags_shake_detected(void)
@@ -150,24 +162,33 @@ void test_updateMotionFlags_shake_detected(void)
     TEST_ASSERT_FLOAT_WITHIN(0.001f, 2.0f, lastAccelDeltaX);
     TEST_ASSERT_TRUE(lastMotionAboveShake);
     TEST_ASSERT_TRUE(lastMotionAboveSleep);
+    TEST_ASSERT_TRUE(lastMotionAboveWake);
 }
 
 void test_updateMotionFlags_sleep_threshold_motion(void)
 {
-    // Motion that's above sleep threshold but not above shake (since they're equal)
-    // This tests the boundary case
-    updateMotionFlags(1.1f, 0.5f, 0.5f);
+    updateMotionFlags(0.5f, 0.0f, 0.0f);
     
-    TEST_ASSERT_TRUE(lastMotionAboveShake);
+    TEST_ASSERT_FALSE(lastMotionAboveShake);
     TEST_ASSERT_TRUE(lastMotionAboveSleep);
+    TEST_ASSERT_TRUE(lastMotionAboveWake);
+}
+
+void test_wake_motion_detects_small_combined_axis_changes(void)
+{
+    updateMotionFlags(0.06f, 0.06f, 0.0f);
+
+    TEST_ASSERT_FALSE(lastMotionAboveShake);
+    TEST_ASSERT_FALSE(lastMotionAboveSleep);
+    TEST_ASSERT_TRUE(lastMotionAboveWake);
 }
 
 void test_motion_detection_multiple_axes(void)
 {
     // Test motion on multiple axes
-    updateMotionFlags(1.5f, 1.2f, 0.8f);
+    updateMotionFlags(1.6f, 1.3f, 0.8f);
     
-    TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.5f, lastAccelDeltaX);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.6f, lastAccelDeltaX);
     TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.2f, lastAccelDeltaY);
     TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.8f, lastAccelDeltaZ);
     TEST_ASSERT_TRUE(lastMotionAboveShake);
@@ -178,7 +199,7 @@ void test_motion_detection_precision(void)
     // Test with very small values near threshold
     updateMotionFlags(1.01f, 0.99f, 0.5f);
     
-    TEST_ASSERT_TRUE(lastMotionAboveShake);  // 1.01 > 1.0
+    TEST_ASSERT_FALSE(lastMotionAboveShake);
     TEST_ASSERT_TRUE(lastMotionAboveSleep);
 }
 
@@ -191,6 +212,7 @@ void test_motion_detection_zero_values(void)
     TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, lastAccelDeltaZ);
     TEST_ASSERT_FALSE(lastMotionAboveShake);
     TEST_ASSERT_FALSE(lastMotionAboveSleep);
+    TEST_ASSERT_FALSE(lastMotionAboveWake);
 }
 
 void test_threshold_switching(void)
@@ -225,6 +247,7 @@ void setup()
     RUN_TEST(test_updateMotionFlags_no_motion);
     RUN_TEST(test_updateMotionFlags_shake_detected);
     RUN_TEST(test_updateMotionFlags_sleep_threshold_motion);
+    RUN_TEST(test_wake_motion_detects_small_combined_axis_changes);
     RUN_TEST(test_motion_detection_multiple_axes);
     RUN_TEST(test_motion_detection_precision);
     RUN_TEST(test_motion_detection_zero_values);

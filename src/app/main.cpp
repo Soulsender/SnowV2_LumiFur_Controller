@@ -858,8 +858,9 @@ constexpr uint16_t SCROLL_BACKGROUND_INTERVAL_MS = 90;
 constexpr int16_t SCROLL_TEXT_GAP = 12;
 
 // Global constants for each sensitivity level
-const float SLEEP_THRESHOLD = 0.2; // for sleep mode detection
-const float SHAKE_THRESHOLD = 1.0; // for shake detection
+const float SLEEP_THRESHOLD = 0.2f; // for awake activity detection
+const float SHAKE_THRESHOLD = 1.5f; // higher threshold reduces accidental dizzy-view triggers
+constexpr float WAKE_THRESHOLD = 0.08f;
 // Global flag to control which threshold to use
 bool useShakeSensitivity = true;
 
@@ -1060,6 +1061,7 @@ static float lastAccelDeltaX = 0, lastAccelDeltaY = 0, lastAccelDeltaZ = 0;
 static bool accelSampleValid = false;
 static bool lastMotionAboveShake = false;
 static bool lastMotionAboveSleep = false;
+static bool lastMotionAboveWake = false;
 uint8_t preSleepView = VIEW_NORMAL_FACE;   // Store the view before sleep
 uint8_t sleepBrightness = 15;              // Brightness level during sleep (0-255)
 uint8_t normalBrightness = userBrightness; // Normal brightness level
@@ -2931,7 +2933,7 @@ void updateEyeBounceAnimation()
       newOffset = 0;
       eyeBounceCount = 0;
 
-      if (currentView == VIEW_CIRCLE_EYES)
+      if (currentView == VIEW_BLUSH_FACE)
       {
         currentView = viewBeforeEyeBounce;
         scheduleLastViewPersist(currentView);
@@ -3286,8 +3288,17 @@ void blinkingEyes()
   // Select eye assets and properties based on the current view
   switch (currentView)
   {
-  case VIEW_NORMAL_FACE: // Normal
-  case VIEW_BLUSH_FACE:  // Blush
+  case VIEW_NORMAL_FACE:
+    rightEyeBitmap = (const uint8_t *)normal;
+    leftEyeBitmap = (const uint8_t *)normalL;
+    eyeWidth = 30;
+    eyeHeight = 14;
+    rightEyeX = 1;
+    rightEyeY = 1;
+    leftEyeX = 97;
+    leftEyeY = 1;
+    break;
+  case VIEW_BLUSH_FACE:
     rightEyeBitmap = (const uint8_t *)Eye;
     leftEyeBitmap = (const uint8_t *)EyeL;
     eyeWidth = 32;
@@ -5518,6 +5529,11 @@ static bool refreshAccelSampleIfStale(const unsigned long sampleInterval)
     // Update cached comparisons for both thresholds so other checks can reuse this sample
     lastMotionAboveShake = (lastAccelDeltaX > SHAKE_THRESHOLD) || (lastAccelDeltaY > SHAKE_THRESHOLD) || (lastAccelDeltaZ > SHAKE_THRESHOLD);
     lastMotionAboveSleep = (lastAccelDeltaX > SLEEP_THRESHOLD) || (lastAccelDeltaY > SLEEP_THRESHOLD) || (lastAccelDeltaZ > SLEEP_THRESHOLD);
+    const float wakeDeltaSquared =
+        lastAccelDeltaX * lastAccelDeltaX +
+        lastAccelDeltaY * lastAccelDeltaY +
+        lastAccelDeltaZ * lastAccelDeltaZ;
+    lastMotionAboveWake = wakeDeltaSquared > WAKE_THRESHOLD * WAKE_THRESHOLD;
   }
 
   return accelSampleValid;
@@ -5609,7 +5625,7 @@ void checkSleepMode()
   if (accelerometerEnabled && g_accelerometer_initialized)
   { // Only check accel if enabled and initialized
     refreshAccelSampleIfStale(MOTION_SAMPLE_INTERVAL_SLOW);
-    motionDetectedByAccel = lastMotionAboveSleep;
+    motionDetectedByAccel = sleepModeActive ? lastMotionAboveWake : lastMotionAboveSleep;
   }
 
   if (sleepModeActive)
@@ -6084,21 +6100,20 @@ void loop()
                      }
                    }
 
-                   // Eye Bounce Trigger - Switch to View 17 (Circle Eyes) (MODIFIED)
+                   // Eye Bounce Trigger - temporarily switch to Blush Eyes.
                    if (!isEyeBouncing)
                    {
-                     LOG_DEBUG_LN("Proximity! Starting eye bounce sequence & switching to Circle Eyes (View 17).");
+                     LOG_DEBUG_LN("Proximity! Starting eye bounce sequence & switching to Blush Eyes.");
 #if DEBUG_PROXIMITY
                      LOG_PROX("Bounce trigger prox=%u view=%d\n", proximity, currentView);
 #endif
 
-                      // Store the user face and switch to Circle Eyes (view 17)
-                     if (currentView != VIEW_CIRCLE_EYES)
+                      // Store the user face and switch to Blush Eyes.
+                     if (currentView != VIEW_BLUSH_FACE)
                      {
                        viewBeforeEyeBounce = userSelectedView;
-                       currentView = VIEW_CIRCLE_EYES; // Switch to "Circle Eyes" view
+                       currentView = VIEW_BLUSH_FACE;
                        requestDisplayRefresh();
-                       // saveLastView(currentView); // Optional: save temporary view 17
                        notifyBleTask();
                      }
 
@@ -6108,18 +6123,18 @@ void loop()
                      lastActivityTime = sensorNow;
                      bounceJustTriggered = true; // Mark that bounce (and view switch) happened
 
-                     // Also trigger blush effect to happen ON view 17 (Circle Eyes)
+                     // Trigger the blush effect on the temporary blush face.
                      if (blushState == BlushState::Inactive)
                      { // Only trigger if not already blushing
-                       LOG_DEBUG_LN("Proximity! Also triggering blush effect on Circle Eyes.");
+                       LOG_DEBUG_LN("Proximity! Also triggering blush effect on Blush Eyes.");
 #if DEBUG_PROXIMITY
                        LOG_PROX("Blush-on-bounce prox=%u\n", proximity);
 #endif
                        blushState = BlushState::FadeIn;
                        setProximityBlushOledStatus(true);
                        blushStateStartTime = sensorNow;
-                       wasBlushOverlay = false;                       // Blush on view 17 is part of that view's temporary effect
-                       originalViewBeforeBlush = viewBeforeEyeBounce; // Blush on view 17 uses context of viewBeforeEyeBounce
+                       wasBlushOverlay = false;
+                       originalViewBeforeBlush = viewBeforeEyeBounce;
                      }
                    }
 
