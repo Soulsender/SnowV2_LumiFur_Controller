@@ -3040,8 +3040,8 @@ void displayLoadingBar()
 
   // Draw the loading progress
   int progressWidth = (barWidth - 2) * loadingProgress / loadingMax;
-  dma_display->fillRect(barX + 1, (barY * 2) + 1, progressWidth, barHeight - 2, dma_display->color565(255, 255, 255));
-  dma_display->fillRect((barX + 1) + 64, (barY * 2) + 1, progressWidth, barHeight - 2, dma_display->color565(255, 255, 255));
+  dma_display->fillRect(barX + 1, (barY * 2) + 1, progressWidth, barHeight - 2, dma_display->color565(0, 74, 74));
+  dma_display->fillRect((barX + 1) + 64, (barY * 2) + 1, progressWidth, barHeight - 2, dma_display->color565(0, 74, 74));
 }
 
 void initBlinkState()
@@ -4796,15 +4796,17 @@ void setup()
   {
     // Boot screen
     dma_display->clearScreen();
+    
     dma_display->setTextSize(2);
-    dma_display->setTextColor(dma_display->color565(255, 0, 255));
+    dma_display->setTextColor(dma_display->color565(115, 0, 0));
     dma_display->setCursor(0, 10);
-    dma_display->print("LumiFur");
+    dma_display->print("SN-0HW");
     dma_display->setCursor(64, 10);
-    dma_display->print("LumiFur");
+    dma_display->print("SN-0HW");
+
     dma_display->setTextSize(1);
     dma_display->setCursor(0, 20);
-    dma_display->setTextColor(dma_display->color565(255, 255, 255));
+    dma_display->setTextColor(dma_display->color565(0, 74, 74));
     dma_display->setFont(&TomThumb); // Set font
     dma_display->print("Booting...");
     dma_display->setCursor(64, 20);
@@ -4812,7 +4814,7 @@ void setup()
     displayLoadingBar();
     dma_display->flipDMABuffer();
     loadingProgress++;
-    delay(15); // ~1.5 s total at loadingMax=100
+    delay(40); // ~1.5 s total at loadingMax=100
   }
   // #endif
 
